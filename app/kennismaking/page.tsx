@@ -14,6 +14,13 @@ import Link from 'next/link';
 // nog verstuurt, telt de boeking toch maar een keer.
 const BOOKING_WIDGET_ORIGIN = 'https://links.gymops.nl';
 const ADS_INTRO_GEBOEKT = 'AW-972965006/2A-xCK29kt4cEI6J-c8D';
+// Zelfde kalender (slug intro-call-body-apkv2). In GymOps staat language leeg,
+// dus de widget valt terug op Engels. De widget leest ?lang= zelf uit en zet
+// daarmee de vaste teksten op Nederlands (bijv. "Selecteer datum en tijd").
+// De kalendernaam en het 12-uursformaat komen uit de kalenderinstelling zelf
+// en veranderen niet mee via deze URL.
+const BOOKING_WIDGET_SRC =
+  'https://links.gymops.nl/widget/bookings/intro-call-body-apkv2?lang=nl';
 
 // ============================================================================
 // ICONS
@@ -143,7 +150,7 @@ export default function KennismakingPage() {
             </div>
             <div className="p-6">
               <iframe
-                src="https://links.gymops.nl/widget/bookings/intro-call-body-apkv2"
+                src={BOOKING_WIDGET_SRC}
                 style={{ width: '100%', minHeight: '900px', border: 'none', overflow: 'hidden' }}
                 scrolling="no"
                 id="hh0GVELEMQIRSCwsLFcf_1773475875294"
