@@ -23,6 +23,7 @@ interface VimeoPlayer {
   on: (event: string, callback: (data?: { percent?: number; seconds?: number; duration?: number }) => void) => void;
   off: (event: string) => void;
   destroy: () => void;
+  ready: () => Promise<void>;
 }
 
 const trackCTAClick = (location: string) => {
@@ -43,9 +44,16 @@ const trackCTAClick = (location: string) => {
 const useVimeoTracking = (
   iframeRef: React.RefObject<HTMLIFrameElement | null>,
   videoId: string,
-  videoTitle: string
+  videoTitle: string,
+  enabled: boolean,
+  onReady: () => void,
+  onUnavailable: () => void
 ) => {
   const progressMilestones = useRef(new Set<number>());
+  const onReadyRef = useRef(onReady);
+  const onUnavailableRef = useRef(onUnavailable);
+  onReadyRef.current = onReady;
+  onUnavailableRef.current = onUnavailable;
 
   const pushEvent = useCallback((event: string, extra?: Record<string, unknown>) => {
     if (typeof window !== 'undefined' && window.gtag) {
@@ -54,24 +62,40 @@ const useVimeoTracking = (
   }, [videoId, videoTitle]);
 
   useEffect(() => {
+    if (!enabled) return;
+
     const iframe = iframeRef.current;
     if (!iframe || typeof window === 'undefined') return;
 
     let player: VimeoPlayer | null = null;
     let retries = 0;
-    const maxRetries = 20;
+    let settled = false;
+    let retryTimer = 0;
+    const maxRetries = 40;
+
+    const settleUnavailable = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(giveUpTimer);
+      onUnavailableRef.current();
+    };
+
+    const giveUpTimer = window.setTimeout(settleUnavailable, 12000);
 
     const initPlayer = () => {
-      if (!window.Vimeo?.Player) {
+      if (settled) return;
+      if (!window.Vimeo?.Player || !iframeRef.current) {
         if (retries < maxRetries) {
           retries++;
-          setTimeout(initPlayer, 500);
+          retryTimer = window.setTimeout(initPlayer, 300);
+        } else {
+          settleUnavailable();
         }
         return;
       }
 
       try {
-        player = new window.Vimeo.Player(iframe);
+        player = new window.Vimeo.Player(iframeRef.current);
         progressMilestones.current = new Set();
 
         player.on('play', () => {
@@ -92,76 +116,186 @@ const useVimeoTracking = (
             }
           }
         });
+
+        player.ready()
+          .then(() => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(giveUpTimer);
+            onReadyRef.current();
+          })
+          .catch(() => {
+            settleUnavailable();
+          });
       } catch {
-        // iframe not ready yet
+        if (retries < maxRetries) {
+          retries++;
+          retryTimer = window.setTimeout(initPlayer, 300);
+        } else {
+          settleUnavailable();
+        }
       }
     };
 
     initPlayer();
 
     return () => {
+      settled = true;
+      window.clearTimeout(giveUpTimer);
+      window.clearTimeout(retryTimer);
       if (player) {
         try { player.destroy(); } catch { /* ignore */ }
       }
     };
-  }, [iframeRef, pushEvent]);
+  }, [enabled, iframeRef, pushEvent]);
 };
 
 // ============================================================================
 // VIDEO TESTIMONIAL COMPONENT
 // ============================================================================
 
-const VideoTestimonial = ({ videoId, title }: { videoId: string; title: string }) => {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-  useVimeoTracking(iframeRef, videoId, title);
+const PlayIcon = () => (
+  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/95 shadow-lg group-focus-visible:ring-2 group-focus-visible:ring-white group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-black">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M8 5v14l11-7z" fill="#1a1a1a" />
+    </svg>
+  </span>
+);
 
-  return (
-    <div className="relative w-full rounded-xl overflow-hidden bg-gray-100" style={{ paddingTop: '177.78%' }}>
-      <iframe
-        ref={iframeRef}
-        src={`https://player.vimeo.com/video/${videoId}?title=0&byline=0&portrait=0&badge=0&autopause=0&player_id=0&app_id=58479`}
-        frameBorder="0"
-        allow="fullscreen; picture-in-picture; clipboard-write; encrypted-media"
-        referrerPolicy="strict-origin-when-cross-origin"
-        style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
-        title={title}
-      />
-    </div>
+// Poster stays visible until the Vimeo player is actually ready. A blocked or
+// slow embed (Cloudflare 401 on player.vimeo.com) therefore never leaves an
+// empty gray frame: the visitor keeps the poster, a play button and a direct link.
+const VideoTestimonial = ({
+  videoId,
+  title,
+  textTrack,
+}: {
+  videoId: string;
+  title: string;
+  textTrack?: string;
+}) => {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [activated, setActivated] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
+
+  const handleReady = useCallback(() => setReady(true), []);
+  const handleUnavailable = useCallback(() => setFailed(true), []);
+
+  useVimeoTracking(
+    iframeRef,
+    videoId,
+    title,
+    activated && !failed,
+    handleReady,
+    handleUnavailable
   );
-};
 
-// ============================================================================
-// JARI INTRO VIDEO COMPONENT (with tracking)
-// ============================================================================
-
-const JariIntroVideo = () => {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-  useVimeoTracking(iframeRef, '1162594482', 'Body APK intro - Jari stelt zich voor');
+  const params = [
+    'title=0',
+    'byline=0',
+    'portrait=0',
+    'badge=0',
+    'autopause=0',
+    'player_id=0',
+    'app_id=58479',
+    'autoplay=1',
+  ];
+  if (textTrack) params.push(`texttrack=${textTrack}`);
+  const src = `https://player.vimeo.com/video/${videoId}?${params.join('&')}`;
+  const watchUrl = `https://vimeo.com/${videoId}`;
+  const showFacade = !activated || !ready || failed;
 
   return (
-    <div className="relative w-full rounded-xl overflow-hidden bg-gray-100" style={{ paddingTop: '177.78%' }}>
-      <iframe
-        ref={iframeRef}
-        src="https://player.vimeo.com/video/1162594482?badge=0&autopause=0&player_id=0&app_id=58479&title=0&byline=0&portrait=0&texttrack=nl"
-        frameBorder="0"
-        allow="fullscreen; picture-in-picture; clipboard-write; encrypted-media"
-        referrerPolicy="strict-origin-when-cross-origin"
-        style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
-        title="Body APK intro - Jari stelt zich voor"
-      />
+    <div className="relative w-full overflow-hidden rounded-xl bg-[#1a1a1a]" style={{ paddingTop: '177.78%' }}>
+      {activated && !failed && (
+        <iframe
+          ref={iframeRef}
+          src={src}
+          className="absolute inset-0 h-full w-full"
+          style={{ opacity: ready ? 1 : 0 }}
+          frameBorder="0"
+          allow="autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+          title={title}
+        />
+      )}
+
+      {showFacade && (
+        <div className="absolute inset-0">
+          {!posterFailed && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/images/video-posters/${videoId}.jpg`}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover"
+              onError={() => setPosterFailed(true)}
+            />
+          )}
+
+          {!activated && (
+            <button
+              type="button"
+              onClick={() => setActivated(true)}
+              className="group absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/20 px-5 text-center"
+              aria-label={`Speel video af: ${title}`}
+            >
+              <PlayIcon />
+              {posterFailed && (
+                <span className="text-sm font-semibold text-white">{title}</span>
+              )}
+            </button>
+          )}
+
+          {activated && !ready && !failed && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/35 px-5 text-center">
+              <p className="text-sm font-semibold text-white">Video laden...</p>
+            </div>
+          )}
+
+          {failed && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/55 px-5 text-center">
+              <p className="text-sm font-semibold text-white">Deze video speelt hier niet af.</p>
+              <a
+                href={watchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-semibold text-white underline"
+              >
+                Bekijk de video op Vimeo
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setFailed(false);
+                  setReady(false);
+                }}
+                className="text-xs font-medium text-white/80 underline"
+              >
+                Opnieuw proberen
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
 
 // Member Service WhatsApp (071 234 0477). Same number as /nl/member-service.
 const MEMBER_SERVICE_WHATSAPP = "https://wa.me/31712340477";
+const WHATSAPP_QUESTION_URL = `${MEMBER_SERVICE_WHATSAPP}?text=Hoi%2C%20ik%20heb%20een%20vraag%20over%20de%20Body-APK%20voor%20rugpijn`;
 
 // ============================================================================
 // WHATSAPP ICON
 // ============================================================================
 
-const WhatsAppIcon = () => (
-  <svg width="28" height="28" viewBox="0 0 24 24" fill="white">
+const WhatsAppIcon = ({ size = 28 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="white" aria-hidden="true">
     <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
   </svg>
 );
@@ -475,10 +609,12 @@ export default function BodyAPKPage() {
       {/* Form Modal */}
       <FormModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
 
-      {/* WhatsApp Float */}
+      {/* On wide screens the button sits in the empty margin beside the 680px column.
+          Below 840px that margin disappears, so the button lives in its own bar
+          under the scrolling text and never covers a line. */}
       <a
-        href={`${MEMBER_SERVICE_WHATSAPP}?text=Hoi%2C%20ik%20heb%20een%20vraag%20over%20de%20Body-APK%20voor%20rugpijn`}
-        className="fixed bottom-6 right-6 w-14 h-14 bg-[#25D366] rounded-full flex items-center justify-center z-[100] hover:scale-110 transition-transform"
+        href={WHATSAPP_QUESTION_URL}
+        className="fixed bottom-6 right-6 z-[100] hidden h-14 w-14 items-center justify-center rounded-full bg-[#25D366] transition-transform hover:scale-110 min-[840px]:flex"
         style={{ boxShadow: '0 4px 20px rgba(37,211,102,0.4)' }}
         target="_blank"
         rel="noopener noreferrer"
@@ -487,6 +623,8 @@ export default function BodyAPKPage() {
         <WhatsAppIcon />
       </a>
 
+      <div className="max-[839px]:flex max-[839px]:h-dvh max-[839px]:flex-col max-[839px]:overflow-hidden">
+      <div className={`max-[839px]:min-h-0 max-[839px]:flex-1 max-[839px]:overscroll-y-contain ${isModalOpen ? 'max-[839px]:overflow-hidden' : 'max-[839px]:overflow-y-auto'}`}>
       <main>
         {/* ── Top Bar ── */}
         <div className="bg-[#1a1a1a] text-white text-center py-2.5 px-5 text-[13px] font-medium tracking-wide">
@@ -723,7 +861,11 @@ export default function BodyAPKPage() {
 
               {/* Jari video */}
               <div className="max-w-xs mx-auto mb-5">
-                <JariIntroVideo />
+                <VideoTestimonial
+                  videoId="1162594482"
+                  title="Body APK intro - Jari stelt zich voor"
+                  textTrack="nl"
+                />
               </div>
 
               <p className="text-[15px] text-gray-700 mb-3 leading-relaxed">
@@ -869,6 +1011,20 @@ export default function BodyAPKPage() {
           </p>
         </footer>
       </main>
+      </div>
+      <a
+        href={WHATSAPP_QUESTION_URL}
+        className="hidden shrink-0 items-center justify-center gap-2.5 border-t border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-[#1a1a1a] max-[839px]:flex"
+        style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#25D366]">
+          <WhatsAppIcon size={20} />
+        </span>
+        Vraag via WhatsApp
+      </a>
+      </div>
     </>
   );
 }
