@@ -1,6 +1,5 @@
 import Image from 'next/image';
 import type { Metadata } from 'next';
-import '../globals.css';
 import './bewegen.css';
 
 export const metadata: Metadata = {

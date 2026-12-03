@@ -3,7 +3,6 @@
 import { useEffect } from 'react';
 import Script from 'next/script';
 import Link from 'next/link';
-import { BOOKING_URL } from '@/lib/booking';
 
 // ============================================================================
 // BOEKING METEN
@@ -13,8 +12,15 @@ import { BOOKING_URL } from '@/lib/booking';
 // telt hier de Google Ads-conversie "Intro geboekt". Die staat in Google Ads op
 // een per klik, dus als de bedankpagina op www.crossfitleiden.com hem daarna ook
 // nog verstuurt, telt de boeking toch maar een keer.
-const BOOKING_WIDGET_ORIGIN = new URL(BOOKING_URL).origin;
+const BOOKING_WIDGET_ORIGIN = 'https://links.gymops.nl';
 const ADS_INTRO_GEBOEKT = 'AW-972965006/2A-xCK29kt4cEI6J-c8D';
+// Zelfde kalender (slug intro-call-body-apkv2). In GymOps staat language leeg,
+// dus de widget valt terug op Engels. De widget leest ?lang= zelf uit en zet
+// daarmee de vaste teksten op Nederlands (bijv. "Selecteer datum en tijd").
+// De kalendernaam en het 12-uursformaat komen uit de kalenderinstelling zelf
+// en veranderen niet mee via deze URL.
+const BOOKING_WIDGET_SRC =
+  'https://links.gymops.nl/widget/bookings/intro-call-body-apkv2?lang=nl';
 
 // ============================================================================
 // ICONS
@@ -141,11 +147,11 @@ export default function KennismakingPage() {
           <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
             <div className="p-6 border-b border-gray-100">
               <h2 className="text-xl font-semibold">Kies een moment dat je uitkomt</h2>
-              <a href={BOOKING_URL} rel="noreferrer" className="mt-4 inline-block rounded-full bg-black px-6 py-3 font-semibold text-white hover:bg-gray-800">Open de belagenda</a>
+              <a href={BOOKING_WIDGET_SRC} rel="noreferrer" className="mt-4 inline-block rounded-full bg-black px-6 py-3 font-semibold text-white hover:bg-gray-800">Open de belagenda</a>
             </div>
             <div className="p-6">
               <iframe
-                src={BOOKING_URL}
+                src={BOOKING_WIDGET_SRC}
                 style={{ width: '100%', minHeight: '900px', border: 'none', overflow: 'hidden' }}
                 scrolling="no"
                 id="hh0GVELEMQIRSCwsLFcf_1773475875294"
