@@ -1,0 +1,71 @@
+.bewegen {
+  --ink: #171715;
+  --coral: #ef4c37;
+  --paper: #f7f5ef;
+  background: #fff;
+  color: var(--ink);
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.5;
+}
+.bewegen * { box-sizing: border-box; }
+.bewegen .wrap { width: min(1110px, calc(100% - 64px)); margin-inline: auto; }
+.bewegen .skip { position: absolute; top: -100px; z-index: 1; background: white; padding: 10px; }
+.bewegen .skip:focus { top: 0; }
+.bewegen h1, .bewegen h2, .bewegen h3 { margin: 0; font-weight: 750; line-height: 1.02; letter-spacing: -.052em; }
+.bewegen h1 { font-size: clamp(52px, 6.4vw, 92px); }
+.bewegen h2 { font-size: clamp(39px, 4.4vw, 65px); }
+.bewegen h3 { font-size: 26px; letter-spacing: -.037em; }
+.bewegen p { margin: 0; }
+.bewegen .mast { border-bottom: 1px solid #dcdad4; }
+.bewegen .mast-inner, .bewegen .foot-inner { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.bewegen .mast-inner { min-height: 76px; font-size: 14px; }
+.bewegen .identity { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 750; letter-spacing: -.055em; }
+.bewegen .identity img { width: 35px; height: 35px; object-fit: contain; }
+.bewegen .hero { background: var(--paper); }
+.bewegen .split { display: grid; grid-template-columns: 1.14fr .86fr; align-items: stretch; gap: clamp(30px,5vw,80px); }
+.bewegen .intro { padding: clamp(48px, 6vw, 90px) 0; align-self: center; }
+.bewegen .eyebrow { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 750; line-height: 1.25; letter-spacing: .12em; text-transform: uppercase; }
+.bewegen .eyebrow span { background: var(--coral); width: 11px; height: 11px; transform: rotate(45deg); }
+.bewegen .intro h1, .bewegen .booking h1 { margin-top: 21px; }
+.bewegen .lead { max-width: 555px; font-size: clamp(18px, 1.5vw, 22px); line-height: 1.45; color: #393935; margin: 23px 0 29px; }
+.bewegen .cta { display: inline-flex; gap: 24px; align-items: center; justify-content: space-between; min-height: 50px; border-radius: 6px; background: var(--coral); color: #120e0d; padding: 13px 18px; font-size: 16px; font-weight: 750; text-decoration: none; }
+.bewegen .cta:hover { background: #fa614e; }
+.bewegen .cta span { font-size: 21px; line-height: 1; }
+.bewegen .micro { margin-top: 12px; color: #4a4a45; font-size: 13px; }
+.bewegen .hero-image { position: relative; margin: 0; overflow: hidden; min-height: 440px; }
+.bewegen .hero-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 48%; }
+.bewegen .hero-image figcaption { position: absolute; bottom: 14px; left: 14px; padding: 5px 10px; font-size: 12px; font-weight: 600; color: white; background: #151513; }
+.bewegen .process { display: grid; grid-template-columns: .92fr 1.08fr; align-items: start; gap: 50px; padding-block: clamp(55px,7vw,100px); }
+.bewegen .heading h2 { margin-top: 22px; }
+.bewegen .steps article { border-top: 1px solid #bbb9b0; padding: 20px 0 23px; }
+.bewegen .steps p, .bewegen .coach p:not(.eyebrow) { margin-top: 10px; color: #45443f; line-height: 1.55; font-size: 17px; }
+.bewegen .coach-wrap { padding-bottom: clamp(55px,7vw,92px); }
+.bewegen .coach { background: var(--paper); display: grid; grid-template-columns: .74fr 1.26fr; }
+.bewegen .coach img { height: 100%; width: 100%; object-fit: cover; object-position: 50% 30%; }
+.bewegen .coach > div { align-self: center; padding: clamp(25px,4.2vw,60px); }
+.bewegen .coach h2 { margin: 19px 0; }
+.bewegen .coach .cta { margin-top: 24px; }
+.bewegen .foot { color: #f4f3ef; background: #191918; padding: 30px 0; font-size: 14px; }
+.bewegen .foot a, .bewegen .help a, .bewegen .secondary, .bewegen .back { text-decoration: underline; text-underline-offset: .18em; }
+.bewegen .booking { padding-block: 35px 70px; min-height: 70vh; }
+.bewegen .booking .back { display: inline-block; margin-bottom: 42px; }
+.bewegen .booking .secondary { display: inline-block; margin-top: 17px; font-size: 15px; }
+.bewegen .booking .help { margin-top: 36px; font-size: 15px; }
+.bewegen .calendar { margin-top: 36px; max-width: 950px; }
+.bewegen .calendar h2 { font-size: 29px; margin-bottom: 18px; }
+.bewegen .calendar iframe { width: 100%; height: 950px; background: #fff; border: 1px solid #d3d3cd; border-radius: 8px; }
+@media (max-width: 740px) {
+  .bewegen .wrap { width: calc(100% - 36px); }
+  .bewegen .mast-inner { min-height: 60px; }
+  .bewegen .mast-inner > span { display: none; }
+  .bewegen .split, .bewegen .process, .bewegen .coach { grid-template-columns: 1fr; gap: 0; }
+  .bewegen .intro { padding: 32px 0 25px; }
+  .bewegen .hero-image { min-height: 0; height: 255px; }
+  .bewegen .hero-image img { object-position: center 62%; }
+  .bewegen .lead { margin: 17px 0 20px; }
+  .bewegen .process { row-gap: 28px; }
+  .bewegen .coach img { height: 270px; object-position: 50% 29%; }
+  .bewegen .coach-wrap { padding-bottom: 36px; }
+  .bewegen .foot-inner { align-items: start; flex-direction: column; }
+  .bewegen .booking .back { margin-bottom: 28px; }
+}

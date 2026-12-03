@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import Script from 'next/script';
 import Link from 'next/link';
+import { BOOKING_URL } from '@/lib/booking';
 
 // ============================================================================
 // BOEKING METEN
@@ -12,7 +13,7 @@ import Link from 'next/link';
 // telt hier de Google Ads-conversie "Intro geboekt". Die staat in Google Ads op
 // een per klik, dus als de bedankpagina op www.crossfitleiden.com hem daarna ook
 // nog verstuurt, telt de boeking toch maar een keer.
-const BOOKING_WIDGET_ORIGIN = 'https://links.gymops.nl';
+const BOOKING_WIDGET_ORIGIN = new URL(BOOKING_URL).origin;
 const ADS_INTRO_GEBOEKT = 'AW-972965006/2A-xCK29kt4cEI6J-c8D';
 
 // ============================================================================
@@ -140,10 +141,11 @@ export default function KennismakingPage() {
           <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
             <div className="p-6 border-b border-gray-100">
               <h2 className="text-xl font-semibold">Kies een moment dat je uitkomt</h2>
+              <a href={BOOKING_URL} rel="noreferrer" className="mt-4 inline-block rounded-full bg-black px-6 py-3 font-semibold text-white hover:bg-gray-800">Open de belagenda</a>
             </div>
             <div className="p-6">
               <iframe
-                src="https://links.gymops.nl/widget/bookings/intro-call-body-apkv2"
+                src={BOOKING_URL}
                 style={{ width: '100%', minHeight: '900px', border: 'none', overflow: 'hidden' }}
                 scrolling="no"
                 id="hh0GVELEMQIRSCwsLFcf_1773475875294"
